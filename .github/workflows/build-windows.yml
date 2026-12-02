@@ -1,0 +1,41 @@
+name: Build Windows (main)
+
+on:
+  push:
+    branches: [build-windows-main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: rustup target add x86_64-pc-windows-msvc
+      - name: Build ZapFast release binary
+        run: cargo build --locked --release --target x86_64-pc-windows-msvc
+      - name: Package portable zip
+        shell: bash
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          name="zapfast-main-${short_sha}-x86_64-pc-windows-msvc"
+          mkdir -p "dist/$name"
+          cp "target/x86_64-pc-windows-msvc/release/zapfast.exe" "dist/$name/"
+          cp README.md LICENSE THIRD-PARTY-NOTICES.md packaging/zapfast-portable.txt "dist/$name/"
+          cd dist
+          7z a "$name.zip" "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zapfast-windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
